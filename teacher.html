@@ -6,60 +6,13 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="css/style.css">
-<style>
-/* 新增：教师端个人信息页面样式 */
-#page-profile {
-  padding: 20px;
-}
-.profile-card {
-  max-width: 600px;
-  margin: 40px auto;
-  padding: 30px;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  background: #fafafa;
-}
-.profile-info-item {
-  margin: 18px 0;
-  font-size: 18px;
-}
-.profile-info-item span:first-child {
-  font-weight: bold;
-  color: #333;
-}
-.change-pwd-form {
-  margin-top: 30px;
-  padding-top: 20px;
-  border-top: 1px solid #e0e0e0;
-}
-.change-pwd-form input {
-  width: 100%;
-  padding: 10px;
-  margin: 8px 0;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 15px;
-}
-.change-pwd-btn {
-  background: #1976d2;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  padding: 10px 20px;
-  cursor: pointer;
-  font-size: 16px;
-  margin-top: 10px;
-}
-.change-pwd-btn:hover {
-  background: #1565c0;
-}
-</style>
+
 </head>
 <body>
 
 <div id="sidebarOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: 9998;" onclick="hideSidebar()"></div>
 
-<!-- 教师侧边栏：新增【个人信息】菜单 -->
+<!-- 教师侧边栏：新增【知识点管理】+【个人信息】菜单 -->
 <div class="sidebar" id="sidebar">
   <div class="sidebar-menu">
     <div class="menu-item active" onclick="navigateTo('home')">
@@ -73,6 +26,10 @@
     </div>
     <div class="menu-item" onclick="navigateTo('notice')">
       <i class="ri-notification-fill"></i> 公告管理
+    </div>
+    <!-- 新增：知识点管理菜单 -->
+    <div class="menu-item" onclick="navigateTo('knowledge')">
+      <i class="ri-book-read-fill"></i> 知识点管理
     </div>
     <!-- 新增：教师个人信息菜单 -->
     <div class="menu-item" onclick="navigateTo('profile')">
@@ -157,6 +114,24 @@
     </div>
   </div>
 
+  <!-- 新增：知识点管理页面 -->
+  <div id="page-knowledge" class="page-content" style="display: none;">
+    <div class="teacher-section">
+      <h2>📚 C++知识点管理</h2>
+      <div class="knowledge-form">
+        <input type="text" id="kCode" placeholder="知识点编号（如：K01）" style="width: 120px;">
+        <input type="text" id="kName" placeholder="知识点名称">
+        <input type="text" id="kDesc" placeholder="知识点描述">
+        <input type="text" id="kExample" placeholder="典型题目示例">
+        <button onclick="addKnowledge()" style="background:#43a047;">➕ 添加知识点</button>
+        <button onclick="exportKnowledgeExcel()" style="background:#1976d2;">📊 导出Excel表格</button>
+      </div>
+      <div id="knowledgeList" class="knowledge-list">
+        <p class="empty-tip">暂无知识点，可手动添加自定义知识点</p>
+      </div>
+    </div>
+  </div>
+
   <!-- 新增：教师个人信息页面 -->
   <div id="page-profile" class="page-content" style="display: none;">
     <div class="profile-card">
@@ -225,6 +200,7 @@
 <script>
 let currentTeacher = {};
 let currentClassId = "";
+window.currentViewStudent = "";
 
 function toggleSidebar() {
   const sidebar = document.getElementById('sidebar');
@@ -240,7 +216,7 @@ function hideSidebar() {
   document.getElementById('sidebarOverlay').style.display = 'none';
 }
 
-// 页面切换：新增个人信息页面处理
+// 页面切换：新增个人信息+知识点页面处理
 function navigateTo(page) {
   document.querySelectorAll('.page-content').forEach(el => el.style.display = 'none');
   document.getElementById(`page-${page}`).style.display = 'block';
@@ -250,6 +226,10 @@ function navigateTo(page) {
   // 切换到个人信息时加载数据
   if(page === 'profile') {
     loadTeacherProfileData();
+  }
+  // 切换到知识点页面刷新列表
+  if(page === 'knowledge') {
+    renderKnowledgeList();
   }
   if (page === 'class') loadTeacherClasses();
   if (page === 'student') loadTeacherClasses();
@@ -463,6 +443,123 @@ function loadNoticeHistory() {
     `;
   });
   box.innerHTML = html;
+}
+
+// ==============================================
+// 🔥 新增：知识点管理核心功能
+// ==============================================
+// 获取所有知识点
+function getKnowledgeList() {
+  return JSON.parse(localStorage.getItem('knowledgePoints') || '[]');
+}
+
+// 渲染知识点列表
+function renderKnowledgeList() {
+  const list = getKnowledgeList();
+  const container = document.getElementById('knowledgeList');
+  
+  if (list.length === 0) {
+    container.innerHTML = '<p class="empty-tip">暂无知识点，可手动添加自定义知识点</p>';
+    return;
+  }
+
+  let html = '';
+  list.forEach((item, index) => {
+    html += `
+    <div class="knowledge-item">
+      <h4>${item.code} · ${item.name}</h4>
+      <p>描述：${item.desc}</p>
+      <p>示例：${item.example}</p>
+      <button onclick="deleteKnowledge(${index})" style="background:#f44336; color:white; border:none; border-radius:4px; padding:5px 10px; cursor:pointer;">🗑️ 删除</button>
+    </div>
+    `;
+  });
+  container.innerHTML = html;
+}
+
+// 添加知识点
+function addKnowledge() {
+  const code = document.getElementById('kCode').value.trim();
+  const name = document.getElementById('kName').value.trim();
+  const desc = document.getElementById('kDesc').value.trim();
+  const example = document.getElementById('kExample').value.trim();
+
+  if (!code || !name) {
+    alert('请填写知识点编号和名称！');
+    return;
+  }
+
+  const list = getKnowledgeList();
+  list.push({ code, name, desc, example });
+  
+  localStorage.setItem('knowledgePoints', JSON.stringify(list));
+  renderKnowledgeList();
+
+  // 清空输入框
+  document.getElementById('kCode').value = '';
+  document.getElementById('kName').value = '';
+  document.getElementById('kDesc').value = '';
+  document.getElementById('kExample').value = '';
+  
+  alert('✅ 知识点添加成功！');
+}
+
+// 删除知识点
+function deleteKnowledge(index) {
+  if (!confirm('确认删除该知识点？')) return;
+  const list = getKnowledgeList();
+  list.splice(index, 1);
+  localStorage.setItem('knowledgePoints', JSON.stringify(list));
+  renderKnowledgeList();
+}
+
+// 导出知识点Excel
+function exportKnowledgeExcel() {
+  const list = getKnowledgeList();
+  if (list.length === 0) {
+    alert('暂无知识点可导出！');
+    return;
+  }
+
+  const data = [['知识点编号', '知识点', '知识点描述', '典型题目示例']];
+  list.forEach(item => {
+    data.push([item.code, item.name, item.desc, item.example]);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  XLSX.utils.book_append_sheet(wb, ws, 'C++知识点体系');
+  XLSX.writeFile(wb, '小学C++知识点体系.xlsx');
+  
+  alert('✅ 知识点Excel导出成功！');
+}
+
+// 关闭代码弹窗
+function closeCodeModal() {
+  document.getElementById('codeViewModal').style.display = 'none';
+  window.currentViewStudent = '';
+}
+
+// 导出学生代码
+function exportStudentCode() {
+  if (!window.currentViewStudent) return;
+  const all = JSON.parse(localStorage.getItem('students_submit') || '[]');
+  const list = all.filter(s => s.account === window.currentViewStudent && !s.isTestData);
+  if (!list.length) { alert('无可导出内容'); return; }
+
+  let txt = `${list[0].name} 提交记录\n账号：${window.currentViewStudent}\n班级：${list[0].className}\n\n`;
+  list.forEach((s, i) => {
+    const t = s.createTime instanceof Date ? s.createTime.toLocaleString() : s.createTime;
+    txt += `===== ${i+1} ${t} =====\n题目：${s.problemTitle}\n得分：${s.simulationResult?.score||0}\n${s.userCode}\n\n`;
+  });
+
+  const blob = new Blob([txt], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${list[0].name}_代码.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 window.onload = function() {
