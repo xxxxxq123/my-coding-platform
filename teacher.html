@@ -118,7 +118,7 @@
     </div>
   </div>
 
-  <!-- 新增：问卷调查页面 -->
+  <!-- 新增：问卷调查页面（已添加问卷名称输入框） -->
   <div id="page-survey" class="page-content" style="display: none;">
     <div class="teacher-section">
       <h2>📋 发布班级问卷</h2>
@@ -127,6 +127,12 @@
         <select id="surveyClassSelector" style="padding:8px 12px; border-radius:4px; border:1px solid #ccc;">
           <option value="">-- 请选择班级 --</option>
         </select>
+      </div>
+
+      <!-- 新增问卷名称输入框 -->
+      <div style="margin:15px 0;">
+        <label>问卷名称：</label>
+        <input type="text" id="surveyNameInput" placeholder="例如：课堂学习满意度调查" style="padding:8px 12px; width:320px; border-radius:4px; border:1px solid #ccc;">
       </div>
 
       <div style="margin:20px 0;">
@@ -495,7 +501,7 @@ function loadNoticeHistory() {
 }
 
 // ==============================================
-// 问卷模块 教师端全套逻辑
+// 问卷模块 教师端全套逻辑（已增加问卷名称）
 // ==============================================
 // 加载班级下拉
 function loadSurveyClassOptions(){
@@ -537,10 +543,14 @@ function removeSurveyQ(idx){
   if(dom) dom.remove();
 }
 
-// 发布问卷
+// 发布问卷（新增问卷名校验与存储）
 async function publishSurvey(){
   const classCode = document.getElementById('surveyClassSelector').value.trim();
+  const surveyName = document.getElementById('surveyNameInput').value.trim();
+  // 校验
   if(!classCode){alert('请选择班级');return;}
+  if(!surveyName){alert('请填写问卷名称！');return;}
+
   tempSurveyQuestions = [];
   document.querySelectorAll('[id^="q_input_"]').forEach(input=>{
     const val = input.value.trim();
@@ -553,6 +563,7 @@ async function publishSurvey(){
 
   const surveyData = {
     surveyId: "sv_" + Date.now(),
+    surveyName: surveyName, // 问卷名称字段
     classCode: classCode,
     className: cls.name,
     teacherAccount: currentTeacher.account,
@@ -575,12 +586,13 @@ async function publishSurvey(){
     }
   }
 
-  alert(`✅ 问卷发布成功！共${tempSurveyQuestions.length}道题目，下发至${cls.name}`);
+  alert(`✅ 问卷发布成功！问卷名称：${surveyName}，共${tempSurveyQuestions.length}道题目，下发至${cls.name}`);
   loadSurveyClassOptions();
+  document.getElementById('surveyNameInput').value = ''; // 清空问卷名称输入框
   renderSurveyHistory();
 }
 
-// 渲染历史问卷
+// 渲染历史问卷（展示问卷名称）
 function renderSurveyHistory(){
   const container = document.getElementById('surveyHistoryList');
   const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
@@ -594,7 +606,7 @@ function renderSurveyHistory(){
     const ansCount = sv.answerList.length;
     html += `
     <div class="class-item">
-      <h4>${sv.className} 问卷（${sv.questions.length}题）</h4>
+      <h4>【${sv.surveyName}】 ${sv.className} 班级问卷（${sv.questions.length}题）</h4>
       <p>发布时间：${t}</p>
       <p>已填写：${ansCount}人</p>
       <p>题目：<br>${sv.questions.map((q,i)=>`${i+1}. ${q}`).join("<br>")}</p>
@@ -624,12 +636,12 @@ async function deleteSurvey(sid){
   alert("问卷已删除");
 }
 
-// 打开统计弹窗
+// 打开统计弹窗（标题增加问卷名称）
 function openSurveyStat(sid){
   const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
   const sv = allSurveys.find(s=>s.surveyId === sid);
   if(!sv) return;
-  document.getElementById('statModalTitle').textContent = `${sv.className} 问卷统计`;
+  document.getElementById('statModalTitle').textContent = `问卷：${sv.surveyName} | ${sv.className} 统计详情`;
   let contentHtml = "";
   contentHtml += `<h4>问卷题目列表</h4>`;
   sv.questions.forEach((q,i)=>{

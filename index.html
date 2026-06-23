@@ -737,7 +737,7 @@ window.updateProgressDisplay=function(){
   renderAllProblemCards();
 };
 
-// ===================== 学生问卷全套逻辑 =====================
+// ===================== 学生问卷全套逻辑（已修改展示问卷名称） =====================
 // 加载本班未填写问卷列表
 function loadStudentSurveyList(){
   const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
@@ -767,7 +767,7 @@ function loadStudentSurveyList(){
     const t = new Date(sv.createTime).toLocaleString();
     html += `
     <div class="problem-card" style="width:100%;">
-      <div class="card-title">${sv.className} 班级问卷（${sv.questions.length}题）</div>
+      <div class="card-title">📋 ${sv.surveyName}（${sv.className} ${sv.questions.length}题）</div>
       <p>发布时间：${t}</p>
       <p>题目预览：${sv.questions[0]}...</p>
       <button onclick="openFillSurvey('${sv.surveyId}')" style="margin-top:8px;background:#1976d2;color:white;border:none;padding:6px 12px;border-radius:4px;">开始填写</button>
@@ -777,13 +777,13 @@ function loadStudentSurveyList(){
   box.innerHTML = html;
 }
 
-// 打开问卷填写弹窗
+// 打开问卷填写弹窗（标题显示问卷名称）
 function openFillSurvey(sid){
   currentFillSurveyId = sid;
   const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
   const sv = allSurveys.find(s=>s.surveyId === sid);
   if(!sv) return;
-  document.getElementById('fillSurveyTitle').textContent = `${sv.className} 问卷填写`;
+  document.getElementById('fillSurveyTitle').textContent = `${sv.surveyName} - 问卷填写`;
   let bodyHtml = "";
   sv.questions.forEach((q,idx)=>{
     bodyHtml += `<div style="margin:12px 0;border-bottom:1px solid #eee;padding-bottom:10px;">`;
