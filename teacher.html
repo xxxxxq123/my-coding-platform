@@ -12,7 +12,7 @@
 
 <div id="sidebarOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: 9998;" onclick="hideSidebar()"></div>
 
-<!-- 教师侧边栏：新增【知识点管理】+【个人信息】菜单 -->
+<!-- 教师侧边栏：新增问卷菜单 -->
 <div class="sidebar" id="sidebar">
   <div class="sidebar-menu">
     <div class="menu-item active" onclick="navigateTo('home')">
@@ -26,6 +26,10 @@
     </div>
     <div class="menu-item" onclick="navigateTo('notice')">
       <i class="ri-notification-fill"></i> 公告管理
+    </div>
+    <!-- 新增问卷管理菜单 -->
+    <div class="menu-item" onclick="navigateTo('survey')">
+      <i class="ri-clipboard-line"></i> 问卷调查
     </div>
     <!-- 新增：知识点管理菜单 -->
     <div class="menu-item" onclick="navigateTo('knowledge')">
@@ -110,6 +114,40 @@
       <h3>📄 历史公告</h3>
       <div id="noticeHistoryList" style="margin-top:15px;">
         <p class="empty-tip">请选择班级查看历史公告</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增：问卷调查页面 -->
+  <div id="page-survey" class="page-content" style="display: none;">
+    <div class="teacher-section">
+      <h2>📋 发布班级问卷</h2>
+      <div style="margin:15px 0;">
+        <label>选择班级：</label>
+        <select id="surveyClassSelector" style="padding:8px 12px; border-radius:4px; border:1px solid #ccc;">
+          <option value="">-- 请选择班级 --</option>
+        </select>
+      </div>
+
+      <div style="margin:20px 0;">
+        <h3>问卷题目（5级评分：非常不同意→不同意→一般→同意→非常同意）</h3>
+        <div id="questionListBox"></div>
+        <button onclick="addSurveyQuestion()" style="margin:10px 0;background:#1976d2;color:white;border:none;border-radius:6px;padding:6px 14px;">➕ 添加题目</button>
+      </div>
+
+      <button onclick="publishSurvey()" style="background:#43a047;padding:8px 20px;border:none;border-radius:6px;color:white;font-size:16px;">🚀 发布问卷</button>
+      <hr style="margin:30px 0;">
+
+      <h3>📄 历史问卷 & 填写统计</h3>
+      <div id="surveyHistoryList"></div>
+    </div>
+
+    <!-- 问卷统计弹窗 -->
+    <div id="surveyStatModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:9999;align-items:center;justify-content:center;">
+      <div class="modal-content" style="width:85%;max-width:900px;max-height:85vh;overflow:auto;">
+        <h3 id="statModalTitle">问卷统计详情</h3>
+        <button onclick="closeSurveyStatModal()" style="position:absolute;top:10px;right:10px;background:#f44336;color:white;border:none;padding:5px 10px;border-radius:4px;">关闭</button>
+        <div id="statModalContent"></div>
       </div>
     </div>
   </div>
@@ -202,6 +240,11 @@ let currentTeacher = {};
 let currentClassId = "";
 window.currentViewStudent = "";
 
+// 问卷全局常量
+const surveyScoreLabels = ["非常不同意","不同意","一般","同意","非常同意"];
+let currentQuestionIndex = 0;
+let tempSurveyQuestions = [];
+
 function toggleSidebar() {
   const sidebar = document.getElementById('sidebar');
   const mainContent = document.getElementById('mainContent');
@@ -216,7 +259,7 @@ function hideSidebar() {
   document.getElementById('sidebarOverlay').style.display = 'none';
 }
 
-// 页面切换：新增个人信息+知识点页面处理
+// 页面切换：新增survey问卷页面处理
 function navigateTo(page) {
   document.querySelectorAll('.page-content').forEach(el => el.style.display = 'none');
   document.getElementById(`page-${page}`).style.display = 'block';
@@ -230,6 +273,12 @@ function navigateTo(page) {
   // 切换到知识点页面刷新列表
   if(page === 'knowledge') {
     renderKnowledgeList();
+  }
+  // 问卷页面初始化
+  if(page === 'survey') {
+    loadSurveyClassOptions();
+    addSurveyQuestion();
+    renderSurveyHistory();
   }
   if (page === 'class') loadTeacherClasses();
   if (page === 'student') loadTeacherClasses();
@@ -443,6 +492,171 @@ function loadNoticeHistory() {
     `;
   });
   box.innerHTML = html;
+}
+
+// ==============================================
+// 问卷模块 教师端全套逻辑
+// ==============================================
+// 加载班级下拉
+function loadSurveyClassOptions(){
+  const sel = document.getElementById('surveyClassSelector');
+  sel.innerHTML = '<option value="">-- 请选择班级 --</option>';
+  const classes = JSON.parse(localStorage.getItem('classes') || '[]');
+  classes.forEach(c=>{
+    const opt = document.createElement('option');
+    opt.value = c.code;
+    opt.textContent = c.name;
+    sel.appendChild(opt);
+  })
+  document.getElementById('questionListBox').innerHTML = '';
+  tempSurveyQuestions = [];
+  currentQuestionIndex = 0;
+}
+
+// 添加题目输入框
+function addSurveyQuestion(){
+  currentQuestionIndex++;
+  const box = document.getElementById('questionListBox');
+  const item = document.createElement('div');
+  item.style = "border:1px solid #eee;border-radius:8px;padding:12px;margin:8px 0;";
+  item.id = `q_item_${currentQuestionIndex}`;
+  item.innerHTML = `
+    <div style="display:flex;gap:10px;align-items:center;">
+      <span style="font-weight:bold;">问题${currentQuestionIndex}：</span>
+      <input type="text" placeholder="输入调研问题" id="q_input_${currentQuestionIndex}" style="flex:1;padding:8px;">
+      <button onclick="removeSurveyQ(${currentQuestionIndex})" style="background:#f44336;color:white;border:none;padding:4px 8px;border-radius:4px;">删除</button>
+    </div>
+    <div style="margin-top:8px;font-size:13px;color:#666;">评分档位：${surveyScoreLabels.join(' / ')}</div>
+  `;
+  box.appendChild(item);
+}
+
+// 删除单条题目
+function removeSurveyQ(idx){
+  const dom = document.getElementById(`q_item_${idx}`);
+  if(dom) dom.remove();
+}
+
+// 发布问卷
+async function publishSurvey(){
+  const classCode = document.getElementById('surveyClassSelector').value.trim();
+  if(!classCode){alert('请选择班级');return;}
+  tempSurveyQuestions = [];
+  document.querySelectorAll('[id^="q_input_"]').forEach(input=>{
+    const val = input.value.trim();
+    if(val) tempSurveyQuestions.push(val);
+  })
+  if(tempSurveyQuestions.length === 0){alert('至少填写1道问题');return;}
+  const classes = JSON.parse(localStorage.getItem('classes') || '[]');
+  const cls = classes.find(c=>c.code === classCode);
+  if(!cls){alert('班级不存在');return;}
+
+  const surveyData = {
+    surveyId: "sv_" + Date.now(),
+    classCode: classCode,
+    className: cls.name,
+    teacherAccount: currentTeacher.account,
+    teacherName: currentTeacher.name,
+    questions: [...tempSurveyQuestions],
+    scoreOptions: surveyScoreLabels,
+    createTime: new Date(),
+    answerList: []
+  };
+
+  const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
+  allSurveys.unshift(surveyData);
+  localStorage.setItem('surveys', JSON.stringify(allSurveys));
+
+  if(window.cloudDbUtils){
+    try{
+      await cloudDbUtils.add('surveys', surveyData);
+    }catch(e){
+      console.error("问卷云同步失败",e);
+    }
+  }
+
+  alert(`✅ 问卷发布成功！共${tempSurveyQuestions.length}道题目，下发至${cls.name}`);
+  loadSurveyClassOptions();
+  renderSurveyHistory();
+}
+
+// 渲染历史问卷
+function renderSurveyHistory(){
+  const container = document.getElementById('surveyHistoryList');
+  const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
+  if(allSurveys.length === 0){
+    container.innerHTML = '<p class="empty-tip">暂无发布过的问卷</p>';
+    return;
+  }
+  let html = "";
+  allSurveys.forEach(sv=>{
+    const t = new Date(sv.createTime).toLocaleString();
+    const ansCount = sv.answerList.length;
+    html += `
+    <div class="class-item">
+      <h4>${sv.className} 问卷（${sv.questions.length}题）</h4>
+      <p>发布时间：${t}</p>
+      <p>已填写：${ansCount}人</p>
+      <p>题目：<br>${sv.questions.map((q,i)=>`${i+1}. ${q}`).join("<br>")}</p>
+      <div style="margin-top:10px;display:flex;gap:10px;">
+        <button onclick="openSurveyStat('${sv.surveyId}')" style="background:#1976d2;color:white;border:none;padding:6px 12px;border-radius:4px;">查看统计</button>
+        <button onclick="deleteSurvey('${sv.surveyId}')" style="background:#f44336;color:white;border:none;padding:6px 12px;border-radius:4px;">删除问卷</button>
+      </div>
+    </div>
+    `;
+  })
+  container.innerHTML = html;
+}
+
+// 删除问卷
+async function deleteSurvey(sid){
+  if(!confirm("删除问卷会清空所有学生填写记录，确定？")) return;
+  let allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
+  const target = allSurveys.find(s=>s.surveyId === sid);
+  allSurveys = allSurveys.filter(s=>s.surveyId !== sid);
+  localStorage.setItem('surveys', JSON.stringify(allSurveys));
+  if(window.cloudDbUtils && target?._id){
+    try{
+      await cloudDbUtils.delete('surveys', target._id);
+    }catch(e){}
+  }
+  renderSurveyHistory();
+  alert("问卷已删除");
+}
+
+// 打开统计弹窗
+function openSurveyStat(sid){
+  const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
+  const sv = allSurveys.find(s=>s.surveyId === sid);
+  if(!sv) return;
+  document.getElementById('statModalTitle').textContent = `${sv.className} 问卷统计`;
+  let contentHtml = "";
+  contentHtml += `<h4>问卷题目列表</h4>`;
+  sv.questions.forEach((q,i)=>{
+    contentHtml += `<p>${i+1}. ${q}</p>`;
+  })
+  contentHtml += `<hr><h4>学生填写记录（共${sv.answerList.length}条）</h4>`;
+  if(sv.answerList.length === 0){
+    contentHtml += `<p class="empty-tip">暂无学生填写</p>`;
+  }else{
+    sv.answerList.forEach((ans,idx)=>{
+      contentHtml += `
+      <div style="border:1px solid #eee;padding:10px;margin:8px 0;border-radius:6px;">
+        <p>学生：${ans.name}（${ans.account}） 填写时间：${new Date(ans.fillTime).toLocaleString()}</p>
+      `;
+      ans.answers.forEach((score,i)=>{
+        contentHtml += `<p>第${i+1}题：${sv.scoreOptions[score]}</p>`;
+      })
+      contentHtml += `</div>`;
+    })
+  }
+  document.getElementById('statModalContent').innerHTML = contentHtml;
+  document.getElementById('surveyStatModal').style.display = "flex";
+}
+
+// 关闭统计弹窗
+function closeSurveyStatModal(){
+  document.getElementById('surveyStatModal').style.display = "none";
 }
 
 // ==============================================

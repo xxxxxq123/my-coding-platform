@@ -14,7 +14,7 @@
 
 <div id="sidebarOverlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.3);z-index:9998;" onclick="hideSidebar()"></div>
 
-<!-- 侧边栏 -->
+<!-- 侧边栏（新增问卷调查菜单） -->
 <div class="sidebar" id="sidebar">
   <div class="sidebar-menu">
     <div class="menu-item active" onclick="navigateTo('home')">
@@ -25,6 +25,10 @@
     </div>
     <div class="menu-item" onclick="navigateTo('class')">
       <i class="ri-team-fill"></i> 我的班级
+    </div>
+    <!-- 新增问卷入口 -->
+    <div class="menu-item" onclick="navigateTo('survey')">
+      <i class="ri-clipboard-line"></i> 问卷调查
     </div>
     <div class="menu-item" onclick="navigateTo('profile')">
       <i class="ri-user-settings-line"></i> 个人信息
@@ -174,6 +178,25 @@
     </div>
   </div>
 
+  <!-- 问卷调查页面【新增】 -->
+  <div id="page-survey" class="page-content" style="display:none;">
+    <div style="padding:20px;max-width:900px;margin:0 auto;">
+      <h2>📋 班级问卷调查</h2>
+      <div id="studentSurveyBox"></div>
+    </div>
+  </div>
+
+  <!-- 问卷填写弹窗【新增】 -->
+  <div id="fillSurveyModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;">
+    <div class="modal-content" style="width:90%;max-width:700px;max-height:85vh;overflow:auto;">
+      <h3 id="fillSurveyTitle">填写问卷</h3>
+      <div id="fillSurveyBody"></div>
+      <div style="margin-top:15px;text-align:right;">
+        <button onclick="submitStudentSurvey()" style="background:#43a047;color:white;border:none;padding:8px 16px;border-radius:6px;">提交问卷</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 个人信息页面 -->
   <div id="page-profile" class="page-content" style="display:none;">
     <div class="profile-card">
@@ -227,6 +250,10 @@
 <script src="js/main.js"></script>
 
 <script>
+// ===================== 问卷全局常量（5级评分）=====================
+const surveyScoreLabels = ["非常不同意","不同意","一般","同意","非常同意"];
+let currentFillSurveyId = "";
+
 // ===================== 题目描述数据 =====================
 const problemDescriptions = {
   1: `### 题目1：输出Hello
@@ -484,7 +511,7 @@ function renderAllProblemCards(){
 
 function highlightActiveCard(pid){
   document.querySelectorAll('.problem-card').forEach(card=>{
-    if(Number(card.dataset.pid) === pid){ // 修复：原代码少了Number转换，导致判断失效
+    if(Number(card.dataset.pid) === pid){
       card.classList.add('active-card');
     }else{
       card.classList.remove('active-card');
@@ -572,6 +599,10 @@ function navigateTo(page){
   if(page === 'profile') loadProfileData();
   if(page==='home')loadMyClassOptions();
   if(page==='class')loadMyClass();
+  // 问卷页面加载问卷列表
+  if(page === 'survey'){
+    loadStudentSurveyList();
+  }
 }
 
 function switchTab(t){
@@ -705,6 +736,115 @@ window.updateProgressDisplay=function(){
   }
   renderAllProblemCards();
 };
+
+// ===================== 学生问卷全套逻辑 =====================
+// 加载本班未填写问卷列表
+function loadStudentSurveyList(){
+  const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
+  const box = document.getElementById('studentSurveyBox');
+  if(!user.classCode){
+    box.innerHTML = '<p class="empty-tip">请先绑定班级，才能查看问卷</p>';
+    return;
+  }
+  const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
+  // 筛选本班问卷
+  const myClassSurveys = allSurveys.filter(s=>s.classCode === user.classCode);
+  if(myClassSurveys.length === 0){
+    box.innerHTML = '<p class="empty-tip">老师暂未发布班级问卷</p>';
+    return;
+  }
+  // 过滤本人已填写问卷
+  const unFillSurveys = myClassSurveys.filter(sv=>{
+    const filled = sv.answerList.find(ans=>ans.account === user.account);
+    return !filled;
+  });
+  if(unFillSurveys.length === 0){
+    box.innerHTML = '<p class="empty-tip">本班所有问卷你已全部完成填写</p>';
+    return;
+  }
+  let html = "";
+  unFillSurveys.forEach(sv=>{
+    const t = new Date(sv.createTime).toLocaleString();
+    html += `
+    <div class="problem-card" style="width:100%;">
+      <div class="card-title">${sv.className} 班级问卷（${sv.questions.length}题）</div>
+      <p>发布时间：${t}</p>
+      <p>题目预览：${sv.questions[0]}...</p>
+      <button onclick="openFillSurvey('${sv.surveyId}')" style="margin-top:8px;background:#1976d2;color:white;border:none;padding:6px 12px;border-radius:4px;">开始填写</button>
+    </div>
+    `;
+  })
+  box.innerHTML = html;
+}
+
+// 打开问卷填写弹窗
+function openFillSurvey(sid){
+  currentFillSurveyId = sid;
+  const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
+  const sv = allSurveys.find(s=>s.surveyId === sid);
+  if(!sv) return;
+  document.getElementById('fillSurveyTitle').textContent = `${sv.className} 问卷填写`;
+  let bodyHtml = "";
+  sv.questions.forEach((q,idx)=>{
+    bodyHtml += `<div style="margin:12px 0;border-bottom:1px solid #eee;padding-bottom:10px;">`;
+    bodyHtml += `<p style="font-weight:bold;">${idx+1}. ${q}</p>`;
+    surveyScoreLabels.forEach((lab,score)=>{
+      bodyHtml += `
+      <label style="margin-right:12px;">
+        <input type="radio" name="q_${idx}" value="${score}"> ${lab}
+      </label>
+      `;
+    })
+    bodyHtml += `</div>`;
+  })
+  document.getElementById('fillSurveyBody').innerHTML = bodyHtml;
+  document.getElementById('fillSurveyModal').style.display = "flex";
+}
+
+// 提交问卷答案
+async function submitStudentSurvey(){
+  const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
+  const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
+  const svIndex = allSurveys.findIndex(s=>s.surveyId === currentFillSurveyId);
+  if(svIndex === -1) return;
+  const sv = allSurveys[svIndex];
+  // 收集所有单选答案
+  const answers = [];
+  let allSelect = true;
+  sv.questions.forEach((_,idx)=>{
+    const radio = document.querySelector(`input[name="q_${idx}"]:checked`);
+    if(!radio){
+      allSelect = false;
+      return;
+    }
+    answers.push(parseInt(radio.value));
+  })
+  if(!allSelect){
+    alert("所有题目必须选择评分后才能提交！");
+    return;
+  }
+  // 组装答卷数据
+  const answerData = {
+    account: user.account,
+    name: user.name,
+    fillTime: new Date(),
+    answers: answers
+  };
+  sv.answerList.push(answerData);
+  allSurveys[svIndex] = sv;
+  localStorage.setItem('surveys', JSON.stringify(allSurveys));
+  // 同步云数据库
+  if(window.cloudDbUtils && sv._id){
+    try{
+      await cloudDbUtils.update('surveys', sv._id, {answerList: sv.answerList});
+    }catch(e){
+      console.error("问卷云同步失败",e);
+    }
+  }
+  alert("✅ 问卷提交成功！");
+  document.getElementById('fillSurveyModal').style.display = "none";
+  loadStudentSurveyList();
+}
 
 // 页面初始化
 window.onload=function(){
