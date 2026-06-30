@@ -14,7 +14,7 @@
 
 <div id="sidebarOverlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.3);z-index:9998;" onclick="hideSidebar()"></div>
 
-<!-- 侧边栏（新增问卷调查菜单） -->
+<!-- 侧边栏：新增我的测试 -->
 <div class="sidebar" id="sidebar">
   <div class="sidebar-menu">
     <div class="menu-item active" onclick="navigateTo('home')">
@@ -26,9 +26,12 @@
     <div class="menu-item" onclick="navigateTo('class')">
       <i class="ri-team-fill"></i> 我的班级
     </div>
-    <!-- 新增问卷入口 -->
     <div class="menu-item" onclick="navigateTo('survey')">
       <i class="ri-clipboard-line"></i> 问卷调查
+    </div>
+    <!-- 新增：我的测试 -->
+    <div class="menu-item" onclick="navigateTo('test')">
+      <i class="ri-file-list-3-line"></i> 我的测试
     </div>
     <div class="menu-item" onclick="navigateTo('profile')">
       <i class="ri-user-settings-line"></i> 个人信息
@@ -105,7 +108,6 @@
       <div class="problem-status">5. 数组最大值 <span id="status5"></span></div>
     </div>
 
-    <!-- 题目卡片区域 -->
     <h3 style="margin:15px 0;">📝 选择编程练习题</h3>
     <div id="problemCardContainer" class="problem-card-container"></div>
 
@@ -118,7 +120,6 @@
       <option value="5">5. 数组最大值</option>
     </select>
 
-    <!-- 参考代码面板 -->
     <div class="reference-code-wrap">
       <button class="fold-ref-btn" onclick="toggleRefCodePanel()">💡 点击查看参考示例代码</button>
       <div id="refCodeBox" class="ref-code-box">
@@ -131,20 +132,16 @@
     <button class="font-btn" onclick="adjustFontSize(-1)">A-</button>
     <button class="font-btn" onclick="resetFontSize()">默认字体</button></div>
 
-    <!-- 🔥 新增：题目描述 + 代码编辑区 容器 -->
     <div class="problem-desc-container">
-      <!-- 题目描述区域 -->
       <div class="problem-desc">
         <h3>📝 题目描述</h3>
         <div id="problemDescContent" class="problem-desc-content">
           请选择上方的题目，查看对应的题目要求
         </div>
       </div>
-      <!-- 代码编辑区容器 -->
       <div class="code-editor-wrap">
         <div id="code"></div>
         <br>
-        <!-- 仅保留：运行代码 + 保存代码 按钮 -->
         <button onclick="runCode()"><i class="ri-play-large-fill"></i>运行代码</button>
         <button onclick="saveCode()"><i class="ri-save-3-fill"></i>保存代码</button>
       </div>
@@ -152,7 +149,6 @@
 
     <div id="cloudStatus" class="default">连接状态：未初始化</div>
     <div id="output">运行结果会显示在这里...</div>
-
     <div id="loadingAnimation"><div class="spinner"></div></div>
     <div id="celebrationAnimation"></div>
   </div>
@@ -178,7 +174,7 @@
     </div>
   </div>
 
-  <!-- 问卷调查页面【新增】 -->
+  <!-- 问卷调查页面 -->
   <div id="page-survey" class="page-content" style="display:none;">
     <div style="padding:20px;max-width:900px;margin:0 auto;">
       <h2>📋 班级问卷调查</h2>
@@ -186,13 +182,32 @@
     </div>
   </div>
 
-  <!-- 问卷填写弹窗【新增】 -->
+  <!-- 我的测试页面【新增】 -->
+  <div id="page-test" class="page-content" style="display:none;">
+    <div style="padding:20px;max-width:900px;margin:0 auto;">
+      <h2>📄 班级测试试卷</h2>
+      <div id="studentTestBox"></div>
+    </div>
+  </div>
+
+  <!-- 问卷填写弹窗 -->
   <div id="fillSurveyModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;">
     <div class="modal-content" style="width:90%;max-width:700px;max-height:85vh;overflow:auto;">
       <h3 id="fillSurveyTitle">填写问卷</h3>
       <div id="fillSurveyBody"></div>
       <div style="margin-top:15px;text-align:right;">
         <button onclick="submitStudentSurvey()" style="background:#43a047;color:white;border:none;padding:8px 16px;border-radius:6px;">提交问卷</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 试卷作答弹窗【新增】 -->
+  <div id="doTestModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;">
+    <div class="modal-content" style="width:90%;max-width:720px;max-height:88vh;overflow:auto;padding:20px;">
+      <h3 id="testModalTitle">试卷名称</h3>
+      <div id="testModalBody"></div>
+      <div style="margin-top:20px;text-align:right;">
+        <button onclick="submitStudentTest()" style="background:#2e7d32;color:white;border:none;padding:9px 18px;border-radius:6px;font-size:15px;">提交试卷</button>
       </div>
     </div>
   </div>
@@ -250,9 +265,10 @@
 <script src="js/main.js"></script>
 
 <script>
-// ===================== 问卷全局常量（5级评分）=====================
+// ===================== 问卷全局常量 =====================
 const surveyScoreLabels = ["非常不同意","不同意","一般","同意","非常同意"];
 let currentFillSurveyId = "";
+let currentTestPaperId = "";
 
 // ===================== 题目描述数据 =====================
 const problemDescriptions = {
@@ -293,7 +309,6 @@ function updateProblemDesc(pid) {
     descContent.innerHTML = '请选择上方的题目，查看对应的题目要求';
     return;
   }
-  // 解析Markdown格式为HTML
   let descHtml = problemDescriptions[pid]
     .replace(/### (.*?)\n/g, '<h4>$1</h4>')
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
@@ -347,23 +362,20 @@ function resetFontSize() {
   localStorage.setItem('editorFontSize', currentFontSize);
 }
 
-// ===================== 自动云连接 + 自动保存 + 运行代码 =====================
+// ===================== 运行、保存代码原有逻辑 =====================
 async function runCode() {
   const output = document.getElementById('output');
   const problemSelector = document.getElementById('problemSelector');
   const problemId = parseInt(problemSelector?.value);
 
-  // 1. 自动测试云连接
   const cloudStatus = document.getElementById('cloudStatus');
   cloudStatus.innerHTML = '正在连接云服务...';
   await new Promise(resolve => setTimeout(resolve, 300));
   cloudStatus.className = 'success';
   cloudStatus.innerHTML = '✅ 云连接成功';
 
-  // 2. 自动保存代码（关闭弹窗）
   saveCode(false);
 
-  // 3. 获取代码
   let code;
   if (monacoReady && monacoEditor) {
     code = monacoEditor.getValue();
@@ -371,7 +383,6 @@ async function runCode() {
     code = document.getElementById('code').innerText;
   }
 
-  // 4. 语法检查
   const checkResult = window.preCheckBeforeRun(problemId, code);
   if (!checkResult.pass) {
     output.innerHTML = `<p style="color: #c62828;">❌ ${checkResult.message}</p>`;
@@ -381,7 +392,6 @@ async function runCode() {
   showLoadingAnimation();
   output.innerHTML = "";
 
-  // 5. 执行代码判题
   let simulationResult = null;
   try {
     const codeSimulator = window.codeSimulator || new CodeSimulator();
@@ -397,7 +407,6 @@ async function runCode() {
     hideLoadingAnimation();
   }
 
-  // 6. 保存提交记录
   const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
   const realAccount = currentUser.account || '';
   const realName = currentUser.name || '';
@@ -433,8 +442,6 @@ async function runCode() {
   await saveStudentSubmitData(submitData);
 }
 
-// ===================== 代码保存/加载 =====================
-// 核心修改：手动保存弹弹窗，自动保存不弹窗
 function saveCode(showAlert = true){
   const sel = document.getElementById('problemSelector');
   const pid = sel.value;
@@ -446,8 +453,6 @@ function saveCode(showAlert = true){
   const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
   const saveKey = `user_code_${user.account||"guest"}_${pid}`;
   localStorage.setItem(saveKey, code);
-  
-  // 仅手动点击保存时弹出提示
   if(showAlert){
     alert("✅ 代码保存成功！");
   }
@@ -464,11 +469,9 @@ function loadSavedCode(pid){
   }else if(info && monacoEditor){
     monacoEditor.setValue(info.codeTemplate);
   }
-  // 加载题目描述
   updateProblemDesc(pid);
 }
 
-// ===================== 题目卡片切换 =====================
 function switchProblemByCard(pid){
   const sel = document.getElementById('problemSelector');
   sel.value = pid;
@@ -519,7 +522,6 @@ function highlightActiveCard(pid){
   });
 }
 
-// ===================== 参考代码折叠 =====================
 function toggleRefCodePanel(){
   const box = document.getElementById('refCodeBox');
   box.classList.toggle('show-ref');
@@ -575,7 +577,7 @@ function changePassword() {
   document.getElementById('profileConfirmPwd').value = '';
 }
 
-// ===================== 通用功能 =====================
+// ===================== 通用侧边栏、页面切换 =====================
 function toggleSidebar(){
   const s=document.getElementById('sidebar');
   const m=document.getElementById('mainContent');
@@ -599,10 +601,9 @@ function navigateTo(page){
   if(page === 'profile') loadProfileData();
   if(page==='home')loadMyClassOptions();
   if(page==='class')loadMyClass();
-  // 问卷页面加载问卷列表
-  if(page === 'survey'){
-    loadStudentSurveyList();
-  }
+  if(page === 'survey') loadStudentSurveyList();
+  // 我的测试页面加载试卷
+  if(page === 'test') loadStudentTestList();
 }
 
 function switchTab(t){
@@ -610,6 +611,7 @@ function switchTab(t){
   document.getElementById('registerTab').style.display=t=='register'?'block':'none';
 }
 
+// ===================== 登录注册 =====================
 function doLogin(){
   const loginText = document.getElementById('loginAccount').value.trim();
   const pwd = document.getElementById('loginPwd').value.trim();
@@ -656,7 +658,6 @@ function doLogin(){
   alert(`🎉 登录成功！\n你的账号：${targetAccount}`);
 }
 
-// 修复注册后无法自动登录问题
 function doRegister(){
   const name = document.getElementById('regName').value.trim();
   const pwd = document.getElementById('regPwd').value.trim();
@@ -673,7 +674,6 @@ function doRegister(){
     account = Math.floor(10000000 + Math.random() * 90000000).toString();
   } while(users[account]);
 
-  // 保存用户基础信息
   users[account] = {
     password: pwd,
     name: name,
@@ -681,7 +681,6 @@ function doRegister(){
   };
   localStorage.setItem('users', JSON.stringify(users));
 
-  // 写入当前登录态，实现注册自动登录
   const currentUserInfo = {
     account: account,
     name: name,
@@ -690,18 +689,14 @@ function doRegister(){
   };
   localStorage.setItem('currentUser', JSON.stringify(currentUserInfo));
 
-  // 初始化5题学习进度
   localStorage.setItem('student_'+account, JSON.stringify({"1":false,"2":false,"3":false,"4":false,"5":false}));
   
-  // 加载用户数据与界面进度
   loadUserInfoByKey('student_'+account);
   updateProgressDisplay();
 
-  // 关闭弹窗、显示退出按钮
   document.getElementById('authModal').style.display='none';
   document.getElementById('logoutButton').style.display='flex';
 
-  // 自动绑定班级
   if(classCode){
     bindStudentClassCode(classCode);
   }
@@ -737,8 +732,7 @@ window.updateProgressDisplay=function(){
   renderAllProblemCards();
 };
 
-// ===================== 学生问卷全套逻辑（已修改展示问卷名称） =====================
-// 加载本班未填写问卷列表
+// ===================== 问卷逻辑（原有不变） =====================
 function loadStudentSurveyList(){
   const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
   const box = document.getElementById('studentSurveyBox');
@@ -747,13 +741,11 @@ function loadStudentSurveyList(){
     return;
   }
   const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
-  // 筛选本班问卷
   const myClassSurveys = allSurveys.filter(s=>s.classCode === user.classCode);
   if(myClassSurveys.length === 0){
     box.innerHTML = '<p class="empty-tip">老师暂未发布班级问卷</p>';
     return;
   }
-  // 过滤本人已填写问卷
   const unFillSurveys = myClassSurveys.filter(sv=>{
     const filled = sv.answerList.find(ans=>ans.account === user.account);
     return !filled;
@@ -777,7 +769,6 @@ function loadStudentSurveyList(){
   box.innerHTML = html;
 }
 
-// 打开问卷填写弹窗（标题显示问卷名称）
 function openFillSurvey(sid){
   currentFillSurveyId = sid;
   const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
@@ -801,14 +792,12 @@ function openFillSurvey(sid){
   document.getElementById('fillSurveyModal').style.display = "flex";
 }
 
-// 提交问卷答案
 async function submitStudentSurvey(){
   const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
   const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
   const svIndex = allSurveys.findIndex(s=>s.surveyId === currentFillSurveyId);
   if(svIndex === -1) return;
   const sv = allSurveys[svIndex];
-  // 收集所有单选答案
   const answers = [];
   let allSelect = true;
   sv.questions.forEach((_,idx)=>{
@@ -823,7 +812,6 @@ async function submitStudentSurvey(){
     alert("所有题目必须选择评分后才能提交！");
     return;
   }
-  // 组装答卷数据
   const answerData = {
     account: user.account,
     name: user.name,
@@ -833,7 +821,6 @@ async function submitStudentSurvey(){
   sv.answerList.push(answerData);
   allSurveys[svIndex] = sv;
   localStorage.setItem('surveys', JSON.stringify(allSurveys));
-  // 同步云数据库
   if(window.cloudDbUtils && sv._id){
     try{
       await cloudDbUtils.update('surveys', sv._id, {answerList: sv.answerList});
@@ -844,6 +831,143 @@ async function submitStudentSurvey(){
   alert("✅ 问卷提交成功！");
   document.getElementById('fillSurveyModal').style.display = "none";
   loadStudentSurveyList();
+}
+
+// ===================== 新增：试卷全套JS逻辑 =====================
+// 加载本班未作答试卷
+function loadStudentTestList(){
+  const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
+  const box = document.getElementById('studentTestBox');
+  if(!user.classCode){
+    box.innerHTML = '<p class="empty-tip">请先绑定班级，才能查看测试试卷</p>';
+    return;
+  }
+  const allPapers = JSON.parse(localStorage.getItem('testpapers') || '[]');
+  // 筛选本班试卷
+  const myClassPaper = allPapers.filter(p => p.classCode === user.classCode);
+  if(myClassPaper.length === 0){
+    box.innerHTML = '<p class="empty-tip">老师还未发布测试试卷</p>';
+    return;
+  }
+  // 过滤已经提交过的
+  const unSubmitPaper = myClassPaper.filter(paper=>{
+    const done = paper.submitList.find(sub=>sub.account === user.account);
+    return !done;
+  });
+  if(unSubmitPaper.length === 0){
+    box.innerHTML = '<p class="empty-tip">本班所有测试你已全部完成作答</p>';
+    return;
+  }
+  let html = "";
+  unSubmitPaper.forEach(p=>{
+    const time = new Date(p.createTime).toLocaleString();
+    html += `
+    <div class="problem-card" style="width:100%;">
+      <div class="card-title">📄 ${p.title}（${p.className} 共${p.questions.length}题）</div>
+      <p>发布时间：${time}</p>
+      <p>题型包含：单选题、填空题</p>
+      <button onclick="openDoTest('${p.paperId}')" style="margin-top:8px;background:#2e7d32;color:white;border:none;padding:6px 12px;border-radius:4px;">开始作答</button>
+    </div>
+    `;
+  })
+  box.innerHTML = html;
+}
+
+// 打开试卷作答弹窗
+function openDoTest(pid){
+  currentTestPaperId = pid;
+  const allPapers = JSON.parse(localStorage.getItem('testpapers') || '[]');
+  const paper = allPapers.find(p=>p.paperId === pid);
+  if(!paper) return;
+  document.getElementById('testModalTitle').textContent = paper.title;
+  let bodyHtml = "";
+  paper.questions.forEach((q,idx)=>{
+    bodyHtml += `<div style="margin:16px 0;border-bottom:1px solid #ddd;padding-bottom:12px;">`;
+    if(q.type === "radio"){
+      bodyHtml += `<p style="font-weight:bold;margin-bottom:8px;">${idx+1}.【单选】${q.question}</p>`;
+      // 渲染ABCD选项
+      ["A","B","C","D"].forEach((opt,oi)=>{
+        const text = q.options[oi];
+        bodyHtml += `
+        <label style="display:block;margin:4px 0;">
+          <input type="radio" name="tq_${idx}" value="${opt}"> ${opt}. ${text}
+        </label>
+        `;
+      })
+    }else{
+      bodyHtml += `<p style="font-weight:bold;margin-bottom:8px;">${idx+1}.【填空】${q.question}</p>`;
+      bodyHtml += `<input type="text" name="tq_${idx}" placeholder="请填写答案" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;">`;
+    }
+    bodyHtml += `</div>`;
+  })
+  document.getElementById('testModalBody').innerHTML = bodyHtml;
+  document.getElementById('doTestModal').style.display = "flex";
+}
+
+// 提交试卷、判分、保存记录
+async function submitStudentTest(){
+  const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
+  const allPapers = JSON.parse(localStorage.getItem('testpapers') || '[]');
+  const paperIdx = allPapers.findIndex(p=>p.paperId === currentTestPaperId);
+  if(paperIdx === -1) return;
+  const paper = allPapers[paperIdx];
+  const userAnswers = [];
+  let allFilled = true;
+  // 收集每一题答案
+  paper.questions.forEach((_,idx)=>{
+    if(_.type === "radio"){
+      const sel = document.querySelector(`input[name="tq_${idx}"]:checked`);
+      if(!sel){
+        allFilled = false;
+        return;
+      }
+      userAnswers.push(sel.value);
+    }else{
+      const input = document.querySelector(`input[name="tq_${idx}"]`);
+      if(!input.value.trim()){
+        allFilled = false;
+        return;
+      }
+      userAnswers.push(input.value.trim());
+    }
+  })
+  if(!allFilled){
+    alert("所有题目必须填写答案后才能提交！");
+    return;
+  }
+  // 计算得分
+  let score = 0;
+  paper.questions.forEach((q,idx)=>{
+    const ans = userAnswers[idx];
+    if(q.type === "radio"){
+      if(ans === q.answer) score++;
+    }else{
+      if(ans === q.answer.trim()) score++;
+    }
+  })
+  // 组装提交数据
+  const submitRecord = {
+    account: user.account,
+    name: user.name,
+    submitTime: new Date(),
+    answers: userAnswers,
+    totalScore: score,
+    fullScore: paper.questions.length
+  };
+  paper.submitList.push(submitRecord);
+  allPapers[paperIdx] = paper;
+  localStorage.setItem('testpapers', JSON.stringify(allPapers));
+  // 云同步
+  if(window.cloudDbUtils && paper._id){
+    try{
+      await cloudDbUtils.update('testpapers', paper._id, {submitList: paper.submitList});
+    }catch(e){
+      console.error("试卷提交云同步失败",e);
+    }
+  }
+  alert(`✅ 试卷提交成功！你的得分：${score}/${paper.questions.length}`);
+  document.getElementById('doTestModal').style.display = "none";
+  loadStudentTestList();
 }
 
 // 页面初始化

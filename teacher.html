@@ -12,7 +12,7 @@
 
 <div id="sidebarOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: 9998;" onclick="hideSidebar()"></div>
 
-<!-- 教师侧边栏：新增问卷菜单 -->
+<!-- 教师侧边栏：新增测试试卷菜单 -->
 <div class="sidebar" id="sidebar">
   <div class="sidebar-menu">
     <div class="menu-item active" onclick="navigateTo('home')">
@@ -27,15 +27,16 @@
     <div class="menu-item" onclick="navigateTo('notice')">
       <i class="ri-notification-fill"></i> 公告管理
     </div>
-    <!-- 新增问卷管理菜单 -->
     <div class="menu-item" onclick="navigateTo('survey')">
       <i class="ri-clipboard-line"></i> 问卷调查
     </div>
-    <!-- 新增：知识点管理菜单 -->
+    <!-- 新增：测试试卷菜单 -->
+    <div class="menu-item" onclick="navigateTo('testpaper')">
+      <i class="ri-file-list-3-fill"></i> 测试试卷
+    </div>
     <div class="menu-item" onclick="navigateTo('knowledge')">
       <i class="ri-book-read-fill"></i> 知识点管理
     </div>
-    <!-- 新增：教师个人信息菜单 -->
     <div class="menu-item" onclick="navigateTo('profile')">
       <i class="ri-user-settings-line"></i> 个人信息
     </div>
@@ -118,7 +119,7 @@
     </div>
   </div>
 
-  <!-- 新增：问卷调查页面（已添加问卷名称输入框） -->
+  <!-- 问卷调查页面 -->
   <div id="page-survey" class="page-content" style="display: none;">
     <div class="teacher-section">
       <h2>📋 发布班级问卷</h2>
@@ -129,7 +130,6 @@
         </select>
       </div>
 
-      <!-- 新增问卷名称输入框 -->
       <div style="margin:15px 0;">
         <label>问卷名称：</label>
         <input type="text" id="surveyNameInput" placeholder="例如：课堂学习满意度调查" style="padding:8px 12px; width:320px; border-radius:4px; border:1px solid #ccc;">
@@ -148,7 +148,6 @@
       <div id="surveyHistoryList"></div>
     </div>
 
-    <!-- 问卷统计弹窗 -->
     <div id="surveyStatModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:9999;align-items:center;justify-content:center;">
       <div class="modal-content" style="width:85%;max-width:900px;max-height:85vh;overflow:auto;">
         <h3 id="statModalTitle">问卷统计详情</h3>
@@ -158,7 +157,47 @@
     </div>
   </div>
 
-  <!-- 新增：知识点管理页面 -->
+  <!-- 新增：测试试卷页面 -->
+  <div id="page-testpaper" class="page-content" style="display: none;">
+    <div class="teacher-section">
+      <h2>📝 发布班级测试试卷</h2>
+      <div style="margin:15px 0;">
+        <label>选择班级：</label>
+        <select id="testClassSelector" style="padding:8px 12px; border-radius:4px; border:1px solid #ccc;">
+          <option value="">-- 请选择班级 --</option>
+        </select>
+      </div>
+      <div style="margin:15px 0;">
+        <label>试卷标题：</label>
+        <input type="text" id="testTitleInput" placeholder="例如：C++基础单元测试" style="padding:8px 12px; width:360px; border-radius:4px; border:1px solid #ccc;">
+      </div>
+
+      <div style="margin:20px 0;">
+        <h3>添加试题（单选 / 填空）</h3>
+        <div id="testQuestionBox"></div>
+        <div style="margin:10px 0;display:flex;gap:10px;">
+          <button onclick="addTestRadio()" style="background:#1976d2;color:white;border:none;border-radius:6px;padding:6px 14px;">➕ 添加单选题</button>
+          <button onclick="addTestFill()" style="background:#7b1fa2;color:white;border:none;border-radius:6px;padding:6px 14px;">➕ 添加填空题</button>
+        </div>
+      </div>
+
+      <button onclick="publishTestPaper()" style="background:#43a047;padding:8px 20px;border:none;border-radius:6px;color:white;font-size:16px;">🚀 发布试卷</button>
+      <hr style="margin:30px 0;">
+      <h3>📄 历史试卷 & 作答统计</h3>
+      <div id="testPaperHistoryList"></div>
+
+      <!-- 试卷统计弹窗 -->
+      <div id="testStatModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:9999;align-items:center;justify-content:center;">
+        <div class="modal-content" style="width:85%;max-width:900px;max-height:85vh;overflow:auto;">
+          <h3 id="testStatTitle">试卷作答统计</h3>
+          <button onclick="closeTestStatModal()" style="position:absolute;top:10px;right:10px;background:#f44336;color:white;border:none;padding:5px 10px;border-radius:4px;">关闭</button>
+          <div id="testStatContent"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 知识点管理页面 -->
   <div id="page-knowledge" class="page-content" style="display: none;">
     <div class="teacher-section">
       <h2>📚 C++知识点管理</h2>
@@ -176,7 +215,7 @@
     </div>
   </div>
 
-  <!-- 新增：教师个人信息页面 -->
+  <!-- 个人信息页面 -->
   <div id="page-profile" class="page-content" style="display: none;">
     <div class="profile-card">
       <h2>👤 教师个人信息</h2>
@@ -251,6 +290,10 @@ const surveyScoreLabels = ["非常不同意","不同意","一般","同意","非�
 let currentQuestionIndex = 0;
 let tempSurveyQuestions = [];
 
+// 试卷全局变量
+let testQIndex = 0;
+let tempTestQuestions = [];
+
 function toggleSidebar() {
   const sidebar = document.getElementById('sidebar');
   const mainContent = document.getElementById('mainContent');
@@ -265,26 +308,26 @@ function hideSidebar() {
   document.getElementById('sidebarOverlay').style.display = 'none';
 }
 
-// 页面切换：新增survey问卷页面处理
 function navigateTo(page) {
   document.querySelectorAll('.page-content').forEach(el => el.style.display = 'none');
   document.getElementById(`page-${page}`).style.display = 'block';
   document.querySelectorAll('.menu-item').forEach(item => item.classList.remove('active'));
   event.currentTarget.classList.add('active');
   
-  // 切换到个人信息时加载数据
-  if(page === 'profile') {
-    loadTeacherProfileData();
-  }
-  // 切换到知识点页面刷新列表
-  if(page === 'knowledge') {
-    renderKnowledgeList();
-  }
-  // 问卷页面初始化
+  if(page === 'profile') loadTeacherProfileData();
+  if(page === 'knowledge') renderKnowledgeList();
   if(page === 'survey') {
     loadSurveyClassOptions();
     addSurveyQuestion();
     renderSurveyHistory();
+  }
+  // 试卷页面初始化
+  if(page === 'testpaper'){
+    loadTestClassSelector();
+    document.getElementById('testQuestionBox').innerHTML = '';
+    tempTestQuestions = [];
+    testQIndex = 0;
+    renderTestPaperHistory();
   }
   if (page === 'class') loadTeacherClasses();
   if (page === 'student') loadTeacherClasses();
@@ -296,9 +339,7 @@ function switchTab(tab) {
   document.getElementById('registerTab').style.display = tab === 'register' ? 'block' : 'none';
 }
 
-// ==============================================
-// 🔥 教师登录
-// ==============================================
+// ==================== 登录注册原有逻辑 ====================
 function doTeacherLogin() {
   const loginText = document.getElementById('loginAccount').value.trim();
   const pwd = document.getElementById('loginPwd').value.trim();
@@ -334,9 +375,6 @@ function doTeacherLogin() {
   alert(`🎉 登录成功！\n你的教师账号：${account}`);
 }
 
-// ==============================================
-// 🔥 教师注册
-// ==============================================
 function doTeacherRegister() {
   const name = document.getElementById('regName').value.trim();
   const pwd = document.getElementById('regPwd').value.trim();
@@ -372,9 +410,6 @@ function logoutTeacher() {
   alert('已退出登录');
 }
 
-// ==============================================
-// 新增：加载教师个人信息
-// ==============================================
 function loadTeacherProfileData() {
   const nameEl = document.getElementById('profileDetailName');
   const accountEl = document.getElementById('profileDetailAccount');
@@ -388,9 +423,6 @@ function loadTeacherProfileData() {
   }
 }
 
-// ==============================================
-// 新增：教师修改密码
-// ==============================================
 function changeTeacherPassword() {
   if (!currentTeacher.account) {
     alert('请先登录！');
@@ -401,7 +433,6 @@ function changeTeacherPassword() {
   const newPwd = document.getElementById('profileNewPwd').value.trim();
   const confirmPwd = document.getElementById('profileConfirmPwd').value.trim();
 
-  // 表单校验
   if (!oldPwd || !newPwd || !confirmPwd) {
     alert('请填写完整信息！');
     return;
@@ -411,27 +442,22 @@ function changeTeacherPassword() {
     return;
   }
 
-  // 校验原密码
   const teachers = JSON.parse(localStorage.getItem('teachers') || '{}');
   if (!teachers[currentTeacher.account] || teachers[currentTeacher.account].password !== oldPwd) {
     alert('原密码错误！');
     return;
   }
 
-  // 更新密码
   teachers[currentTeacher.account].password = newPwd;
   localStorage.setItem('teachers', JSON.stringify(teachers));
   
   alert('密码修改成功！');
-  // 清空输入框
   document.getElementById('profileOldPwd').value = '';
   document.getElementById('profileNewPwd').value = '';
   document.getElementById('profileConfirmPwd').value = '';
 }
 
-// ==============================================
-// 原有公告功能
-// ==============================================
+// ==================== 公告原有逻辑 ====================
 function loadNoticeClassList() {
   const sel = document.getElementById('noticeClassSelector');
   const classes = JSON.parse(localStorage.getItem('classes') || '[]');
@@ -500,10 +526,7 @@ function loadNoticeHistory() {
   box.innerHTML = html;
 }
 
-// ==============================================
-// 问卷模块 教师端全套逻辑（已增加问卷名称）
-// ==============================================
-// 加载班级下拉
+// ==================== 问卷原有逻辑（带问卷名称） ====================
 function loadSurveyClassOptions(){
   const sel = document.getElementById('surveyClassSelector');
   sel.innerHTML = '<option value="">-- 请选择班级 --</option>';
@@ -519,7 +542,6 @@ function loadSurveyClassOptions(){
   currentQuestionIndex = 0;
 }
 
-// 添加题目输入框
 function addSurveyQuestion(){
   currentQuestionIndex++;
   const box = document.getElementById('questionListBox');
@@ -537,17 +559,14 @@ function addSurveyQuestion(){
   box.appendChild(item);
 }
 
-// 删除单条题目
 function removeSurveyQ(idx){
   const dom = document.getElementById(`q_item_${idx}`);
   if(dom) dom.remove();
 }
 
-// 发布问卷（新增问卷名校验与存储）
 async function publishSurvey(){
   const classCode = document.getElementById('surveyClassSelector').value.trim();
   const surveyName = document.getElementById('surveyNameInput').value.trim();
-  // 校验
   if(!classCode){alert('请选择班级');return;}
   if(!surveyName){alert('请填写问卷名称！');return;}
 
@@ -563,7 +582,7 @@ async function publishSurvey(){
 
   const surveyData = {
     surveyId: "sv_" + Date.now(),
-    surveyName: surveyName, // 问卷名称字段
+    surveyName: surveyName,
     classCode: classCode,
     className: cls.name,
     teacherAccount: currentTeacher.account,
@@ -588,11 +607,10 @@ async function publishSurvey(){
 
   alert(`✅ 问卷发布成功！问卷名称：${surveyName}，共${tempSurveyQuestions.length}道题目，下发至${cls.name}`);
   loadSurveyClassOptions();
-  document.getElementById('surveyNameInput').value = ''; // 清空问卷名称输入框
+  document.getElementById('surveyNameInput').value = '';
   renderSurveyHistory();
 }
 
-// 渲染历史问卷（展示问卷名称）
 function renderSurveyHistory(){
   const container = document.getElementById('surveyHistoryList');
   const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
@@ -620,7 +638,6 @@ function renderSurveyHistory(){
   container.innerHTML = html;
 }
 
-// 删除问卷
 async function deleteSurvey(sid){
   if(!confirm("删除问卷会清空所有学生填写记录，确定？")) return;
   let allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
@@ -636,7 +653,6 @@ async function deleteSurvey(sid){
   alert("问卷已删除");
 }
 
-// 打开统计弹窗（标题增加问卷名称）
 function openSurveyStat(sid){
   const allSurveys = JSON.parse(localStorage.getItem('surveys') || '[]');
   const sv = allSurveys.find(s=>s.surveyId === sid);
@@ -666,20 +682,246 @@ function openSurveyStat(sid){
   document.getElementById('surveyStatModal').style.display = "flex";
 }
 
-// 关闭统计弹窗
 function closeSurveyStatModal(){
   document.getElementById('surveyStatModal').style.display = "none";
 }
 
-// ==============================================
-// 🔥 新增：知识点管理核心功能
-// ==============================================
-// 获取所有知识点
+// ==================== 新增：测试试卷全套逻辑 ====================
+// 加载班级下拉
+function loadTestClassSelector(){
+  const sel = document.getElementById('testClassSelector');
+  sel.innerHTML = '<option value="">-- 请选择班级 --</option>';
+  const classes = JSON.parse(localStorage.getItem('classes') || '[]');
+  classes.forEach(c=>{
+    const opt = document.createElement('option');
+    opt.value = c.code;
+    opt.textContent = c.name;
+    sel.appendChild(opt);
+  })
+}
+
+// 添加单选题
+function addTestRadio(){
+  testQIndex++;
+  const box = document.getElementById('testQuestionBox');
+  const div = document.createElement('div');
+  div.style = "border:1px solid #ccc;border-radius:8px;padding:12px;margin:10px 0;";
+  div.id = `tq_${testQIndex}`;
+  div.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-weight:bold;">单选题 ${testQIndex}</span>
+      <button onclick="delTestQ(${testQIndex})" style="background:#f44336;color:white;border:none;padding:4px 8px;">删除</button>
+    </div>
+    <input type="text" placeholder="题干" id="tr_q_${testQIndex}" style="width:100%;padding:6px;margin-bottom:8px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+      <input type="text" placeholder="选项A" id="tr_a_${testQIndex}">
+      <input type="text" placeholder="选项B" id="tr_b_${testQIndex}">
+      <input type="text" placeholder="选项C" id="tr_c_${testQIndex}">
+      <input type="text" placeholder="选项D" id="tr_d_${testQIndex}">
+    </div>
+    <label>正确答案：
+      <select id="tr_ans_${testQIndex}">
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
+      </select>
+    </label>
+  `;
+  box.appendChild(div);
+}
+
+// 添加填空题
+function addTestFill(){
+  testQIndex++;
+  const box = document.getElementById('testQuestionBox');
+  const div = document.createElement('div');
+  div.style = "border:1px solid #ccc;border-radius:8px;padding:12px;margin:10px 0;";
+  div.id = `tq_${testQIndex}`;
+  div.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-weight:bold;">填空题 ${testQIndex}</span>
+      <button onclick="delTestQ(${testQIndex})" style="background:#f44336;color:white;border:none;padding:4px 8px;">删除</button>
+    </div>
+    <input type="text" placeholder="题干（空用____代替）" id="tf_q_${testQIndex}" style="width:100%;padding:6px;margin-bottom:8px;">
+    <input type="text" placeholder="标准答案" id="tf_ans_${testQIndex}" style="width:100%;padding:6px;">
+  `;
+  box.appendChild(div);
+}
+
+// 删除试题
+function delTestQ(id){
+  const dom = document.getElementById(`tq_${id}`);
+  if(dom) dom.remove();
+}
+
+// 发布试卷
+async function publishTestPaper(){
+  const classCode = document.getElementById('testClassSelector').value.trim();
+  const title = document.getElementById('testTitleInput').value.trim();
+  if(!classCode){alert('请选择班级');return;}
+  if(!title){alert('请填写试卷标题');return;}
+
+  tempTestQuestions = [];
+  // 收集单选
+  document.querySelectorAll('[id^="tr_q_"]').forEach(input=>{
+    const idx = input.id.split('_')[2];
+    const q = input.value.trim();
+    if(!q) return;
+    tempTestQuestions.push({
+      type: "radio",
+      question: q,
+      options:[
+        document.getElementById(`tr_a_${idx}`).value.trim(),
+        document.getElementById(`tr_b_${idx}`).value.trim(),
+        document.getElementById(`tr_c_${idx}`).value.trim(),
+        document.getElementById(`tr_d_${idx}`).value.trim()
+      ],
+      answer: document.getElementById(`tr_ans_${idx}`).value
+    })
+  })
+  // 收集填空
+  document.querySelectorAll('[id^="tf_q_"]').forEach(input=>{
+    const idx = input.id.split('_')[2];
+    const q = input.value.trim();
+    if(!q) return;
+    tempTestQuestions.push({
+      type: "fill",
+      question: q,
+      answer: document.getElementById(`tf_ans_${idx}`).value.trim()
+    })
+  })
+
+  if(tempTestQuestions.length === 0){alert('至少添加一道试题');return;}
+  const classes = JSON.parse(localStorage.getItem('classes') || '[]');
+  const cls = classes.find(c=>c.code === classCode);
+  if(!cls){alert('班级不存在');return;}
+
+  const paperData = {
+    paperId: "tp_" + Date.now(),
+    title: title,
+    classCode: classCode,
+    className: cls.name,
+    teacherAccount: currentTeacher.account,
+    teacherName: currentTeacher.name,
+    questions: tempTestQuestions,
+    createTime: new Date(),
+    submitList: []
+  };
+
+  const allPapers = JSON.parse(localStorage.getItem('testpapers') || '[]');
+  allPapers.unshift(paperData);
+  localStorage.setItem('testpapers', JSON.stringify(allPapers));
+
+  if(window.cloudDbUtils){
+    try{
+      await cloudDbUtils.add('testpapers', paperData);
+    }catch(e){
+      console.error("试卷云同步失败",e);
+    }
+  }
+
+  alert(`✅ 试卷【${title}】发布成功，共${tempTestQuestions.length}题`);
+  loadTestClassSelector();
+  document.getElementById('testTitleInput').value = '';
+  document.getElementById('testQuestionBox').innerHTML = '';
+  tempTestQuestions = [];
+  testQIndex = 0;
+  renderTestPaperHistory();
+}
+
+// 渲染历史试卷
+function renderTestPaperHistory(){
+  const box = document.getElementById('testPaperHistoryList');
+  const all = JSON.parse(localStorage.getItem('testpapers') || '[]');
+  if(all.length === 0){
+    box.innerHTML = '<p class="empty-tip">暂无发布试卷</p>';
+    return;
+  }
+  let html = "";
+  all.forEach(p=>{
+    const t = new Date(p.createTime).toLocaleString();
+    const subCount = p.submitList.length;
+    html += `
+    <div class="class-item">
+      <h4>📄 ${p.title} — ${p.className}（${p.questions.length}题）</h4>
+      <p>发布时间：${t} | 已作答：${subCount}人</p>
+      <div style="margin-top:8px;display:flex;gap:10px;">
+        <button onclick="openTestStat('${p.paperId}')" style="background:#1976d2;color:white;border:none;padding:6px 12px;border-radius:4px;">查看作答统计</button>
+        <button onclick="deleteTestPaper('${p.paperId}')" style="background:#f44336;color:white;border:none;padding:6px 12px;border-radius:4px;">删除试卷</button>
+      </div>
+    </div>
+    `;
+  })
+  box.innerHTML = html;
+}
+
+// 删除试卷
+async function deleteTestPaper(pid){
+  if(!confirm("删除试卷将清空所有学生作答记录，确认？")) return;
+  let all = JSON.parse(localStorage.getItem('testpapers') || '[]');
+  const target = all.find(x=>x.paperId === pid);
+  all = all.filter(x=>x.paperId !== pid);
+  localStorage.setItem('testpapers', JSON.stringify(all));
+  if(window.cloudDbUtils && target?._id){
+    try{
+      await cloudDbUtils.delete('testpapers', target._id);
+    }catch(e){}
+  }
+  renderTestPaperHistory();
+  alert("试卷已删除");
+}
+
+// 打开试卷统计
+function openTestStat(pid){
+  const all = JSON.parse(localStorage.getItem('testpapers') || '[]');
+  const paper = all.find(x=>x.paperId === pid);
+  if(!paper) return;
+  document.getElementById('testStatTitle').textContent = `试卷：${paper.title} - ${paper.className} 作答统计`;
+  let html = `<h4>试题列表</h4>`;
+  paper.questions.forEach((q,i)=>{
+    if(q.type === "radio"){
+      html += `<p>${i+1}.【单选】${q.question} 标准答案：${q.answer}</p>`;
+    }else{
+      html += `<p>${i+1}.【填空】${q.question} 标准答案：${q.answer}</p>`;
+    }
+  })
+  html += `<hr><h4>学生作答记录（共${paper.submitList.length}份）</h4>`;
+  if(paper.submitList.length === 0){
+    html += `<p class="empty-tip">暂无学生作答</p>`;
+  }else{
+    paper.submitList.forEach(sub=>{
+      let score = 0;
+      let ansHtml = `<div style="border:1px solid #eee;padding:10px;margin:8px 0;border-radius:6px;">
+        <p>学生：${sub.name}(${sub.account}) 提交时间：${new Date(sub.submitTime).toLocaleString()}</p>`;
+      sub.answers.forEach((a,idx)=>{
+        const q = paper.questions[idx];
+        let isRight = false;
+        if(q.type === "radio"){
+          isRight = a === q.answer;
+        }else{
+          isRight = a.trim() === q.answer.trim();
+        }
+        if(isRight) score++;
+        ansHtml += `<p>${idx+1}. 你的答案：${a} ${isRight?"✅正确":"❌错误"}</p>`;
+      })
+      ansHtml += `<p>得分：${score}/${paper.questions.length}</p></div>`;
+      html += ansHtml;
+    })
+  }
+  document.getElementById('testStatContent').innerHTML = html;
+  document.getElementById('testStatModal').style.display = "flex";
+}
+
+function closeTestStatModal(){
+  document.getElementById('testStatModal').style.display = "none";
+}
+
+// ==================== 知识点原有逻辑 ====================
 function getKnowledgeList() {
   return JSON.parse(localStorage.getItem('knowledgePoints') || '[]');
 }
 
-// 渲染知识点列表
 function renderKnowledgeList() {
   const list = getKnowledgeList();
   const container = document.getElementById('knowledgeList');
@@ -703,7 +945,6 @@ function renderKnowledgeList() {
   container.innerHTML = html;
 }
 
-// 添加知识点
 function addKnowledge() {
   const code = document.getElementById('kCode').value.trim();
   const name = document.getElementById('kName').value.trim();
@@ -721,7 +962,6 @@ function addKnowledge() {
   localStorage.setItem('knowledgePoints', JSON.stringify(list));
   renderKnowledgeList();
 
-  // 清空输入框
   document.getElementById('kCode').value = '';
   document.getElementById('kName').value = '';
   document.getElementById('kDesc').value = '';
@@ -730,7 +970,6 @@ function addKnowledge() {
   alert('✅ 知识点添加成功！');
 }
 
-// 删除知识点
 function deleteKnowledge(index) {
   if (!confirm('确认删除该知识点？')) return;
   const list = getKnowledgeList();
@@ -739,7 +978,6 @@ function deleteKnowledge(index) {
   renderKnowledgeList();
 }
 
-// 导出知识点Excel
 function exportKnowledgeExcel() {
   const list = getKnowledgeList();
   if (list.length === 0) {
@@ -760,13 +998,12 @@ function exportKnowledgeExcel() {
   alert('✅ 知识点Excel导出成功！');
 }
 
-// 关闭代码弹窗
+// ==================== 工具函数 ====================
 function closeCodeModal() {
   document.getElementById('codeViewModal').style.display = 'none';
   window.currentViewStudent = '';
 }
 
-// 导出学生代码
 function exportStudentCode() {
   if (!window.currentViewStudent) return;
   const all = JSON.parse(localStorage.getItem('students_submit') || '[]');
