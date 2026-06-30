@@ -12,7 +12,7 @@
 
 <div id="sidebarOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: 9998;" onclick="hideSidebar()"></div>
 
-<!-- 教师侧边栏：新增测试试卷菜单 -->
+<!-- 教师侧边栏：新增编程作业布置菜单 -->
 <div class="sidebar" id="sidebar">
   <div class="sidebar-menu">
     <div class="menu-item active" onclick="navigateTo('home')">
@@ -30,9 +30,12 @@
     <div class="menu-item" onclick="navigateTo('survey')">
       <i class="ri-clipboard-line"></i> 问卷调查
     </div>
-    <!-- 新增：测试试卷菜单 -->
     <div class="menu-item" onclick="navigateTo('testpaper')">
       <i class="ri-file-list-3-fill"></i> 测试试卷
+    </div>
+    <!-- 新增：编程作业布置 -->
+    <div class="menu-item" onclick="navigateTo('assign')">
+      <i class="ri-code-box-line"></i> 布置编程作业
     </div>
     <div class="menu-item" onclick="navigateTo('knowledge')">
       <i class="ri-book-read-fill"></i> 知识点管理
@@ -197,6 +200,43 @@
     </div>
   </div>
 
+  <!-- 新增：编程作业布置页面 -->
+  <div id="page-assign" class="page-content" style="display: none;">
+    <div class="teacher-section">
+      <h2>💻 布置编程作业（自定义题目下发班级）</h2>
+      <div style="margin:15px 0;">
+        <label>下发目标班级：</label>
+        <select id="assignClassSel" style="padding:8px 12px; border-radius:4px; border:1px solid #ccc;">
+          <option value="">-- 请选择班级 --</option>
+        </select>
+      </div>
+      <hr style="margin:20px 0;">
+      <h3>自定义编程题目内容</h3>
+      <input type="text" id="probTitle" placeholder="题目名称，例：输出Hello" style="width:100%">
+      <div style="margin:10px 0;display:flex;gap:12px;align-items:center;">
+        <label>难度等级：</label>
+        <select id="probDiff">
+          <option value="1">1星（简单）</option>
+          <option value="2">2星（中等）</option>
+          <option value="3">3星（困难）</option>
+        </select>
+        <label>标签（逗号分隔）：</label>
+        <input type="text" id="probTags" placeholder="cout,循环,数组">
+      </div>
+      <textarea id="probDesc" placeholder="题目详细要求、输入输出说明"></textarea>
+      <textarea id="probTemplate" placeholder="学生初始代码模板"></textarea>
+      <textarea id="probRefCode" placeholder="参考答案完整代码"></textarea>
+      <input type="text" id="probExpect" placeholder="程序预期输出结果">
+
+      <button onclick="publishSingleAssign()" style="background:#43a047;padding:9px 22px;border:none;border-radius:6px;color:white;font-size:16px;margin-top:10px;">
+        🚀 将本题下发至所选班级
+      </button>
+      <hr style="margin:30px 0;">
+      <h3>📜 本班历史布置编程作业</h3>
+      <div id="assignHistoryList"></div>
+    </div>
+  </div>
+
   <!-- 知识点管理页面 -->
   <div id="page-knowledge" class="page-content" style="display: none;">
     <div class="teacher-section">
@@ -321,13 +361,24 @@ function navigateTo(page) {
     addSurveyQuestion();
     renderSurveyHistory();
   }
-  // 试卷页面初始化
   if(page === 'testpaper'){
     loadTestClassSelector();
     document.getElementById('testQuestionBox').innerHTML = '';
     tempTestQuestions = [];
     testQIndex = 0;
     renderTestPaperHistory();
+  }
+  // 编程作业页面初始化
+  if(page === 'assign'){
+    loadAssignClassSelector();
+    renderAssignHistory();
+    // 清空输入框
+    document.getElementById('probTitle').value = '';
+    document.getElementById('probTags').value = '';
+    document.getElementById('probDesc').value = '';
+    document.getElementById('probTemplate').value = '';
+    document.getElementById('probRefCode').value = '';
+    document.getElementById('probExpect').value = '';
   }
   if (page === 'class') loadTeacherClasses();
   if (page === 'student') loadTeacherClasses();
@@ -686,8 +737,7 @@ function closeSurveyStatModal(){
   document.getElementById('surveyStatModal').style.display = "none";
 }
 
-// ==================== 新增：测试试卷全套逻辑 ====================
-// 加载班级下拉
+// ==================== 测试试卷全套逻辑 ====================
 function loadTestClassSelector(){
   const sel = document.getElementById('testClassSelector');
   sel.innerHTML = '<option value="">-- 请选择班级 --</option>';
@@ -700,7 +750,6 @@ function loadTestClassSelector(){
   })
 }
 
-// 添加单选题
 function addTestRadio(){
   testQIndex++;
   const box = document.getElementById('testQuestionBox');
@@ -731,7 +780,6 @@ function addTestRadio(){
   box.appendChild(div);
 }
 
-// 添加填空题
 function addTestFill(){
   testQIndex++;
   const box = document.getElementById('testQuestionBox');
@@ -749,13 +797,11 @@ function addTestFill(){
   box.appendChild(div);
 }
 
-// 删除试题
 function delTestQ(id){
   const dom = document.getElementById(`tq_${id}`);
   if(dom) dom.remove();
 }
 
-// 发布试卷
 async function publishTestPaper(){
   const classCode = document.getElementById('testClassSelector').value.trim();
   const title = document.getElementById('testTitleInput').value.trim();
@@ -763,7 +809,6 @@ async function publishTestPaper(){
   if(!title){alert('请填写试卷标题');return;}
 
   tempTestQuestions = [];
-  // 收集单选
   document.querySelectorAll('[id^="tr_q_"]').forEach(input=>{
     const idx = input.id.split('_')[2];
     const q = input.value.trim();
@@ -780,7 +825,6 @@ async function publishTestPaper(){
       answer: document.getElementById(`tr_ans_${idx}`).value
     })
   })
-  // 收集填空
   document.querySelectorAll('[id^="tf_q_"]').forEach(input=>{
     const idx = input.id.split('_')[2];
     const q = input.value.trim();
@@ -830,7 +874,6 @@ async function publishTestPaper(){
   renderTestPaperHistory();
 }
 
-// 渲染历史试卷
 function renderTestPaperHistory(){
   const box = document.getElementById('testPaperHistoryList');
   const all = JSON.parse(localStorage.getItem('testpapers') || '[]');
@@ -856,7 +899,6 @@ function renderTestPaperHistory(){
   box.innerHTML = html;
 }
 
-// 删除试卷
 async function deleteTestPaper(pid){
   if(!confirm("删除试卷将清空所有学生作答记录，确认？")) return;
   let all = JSON.parse(localStorage.getItem('testpapers') || '[]');
@@ -872,7 +914,6 @@ async function deleteTestPaper(pid){
   alert("试卷已删除");
 }
 
-// 打开试卷统计
 function openTestStat(pid){
   const all = JSON.parse(localStorage.getItem('testpapers') || '[]');
   const paper = all.find(x=>x.paperId === pid);
@@ -917,124 +958,74 @@ function closeTestStatModal(){
   document.getElementById('testStatModal').style.display = "none";
 }
 
-// ==================== 知识点原有逻辑 ====================
-function getKnowledgeList() {
-  return JSON.parse(localStorage.getItem('knowledgePoints') || '[]');
+// ==================== 【新增】编程作业布置完整逻辑 ====================
+// 加载班级下拉
+function loadAssignClassSelector(){
+  const sel = document.getElementById('assignClassSel');
+  sel.innerHTML = '<option value="">-- 请选择班级 --</option>';
+  const classes = JSON.parse(localStorage.getItem('classes') || '[]');
+  classes.forEach(c=>{
+    const opt = document.createElement('option');
+    opt.value = c.code;
+    opt.textContent = c.name;
+    sel.appendChild(opt);
+  })
 }
 
-function renderKnowledgeList() {
-  const list = getKnowledgeList();
-  const container = document.getElementById('knowledgeList');
-  
-  if (list.length === 0) {
-    container.innerHTML = '<p class="empty-tip">暂无知识点，可手动添加自定义知识点</p>';
-    return;
+// 下发单道自定义编程作业
+async function publishSingleAssign(){
+  const classCode = document.getElementById('assignClassSel').value.trim();
+  const title = document.getElementById('probTitle').value.trim();
+  const diff = Number(document.getElementById('probDiff').value);
+  const tagStr = document.getElementById('probTags').value.trim();
+  const desc = document.getElementById('probDesc').value.trim();
+  const template = document.getElementById('probTemplate').value.trim();
+  const refCode = document.getElementById('probRefCode').value.trim();
+  const expect = document.getElementById('probExpect').value.trim();
+
+  // 基础校验
+  if(!classCode) return alert("请选择要下发的班级");
+  if(!title || !template || !expect) return alert("题目名称、学生代码模板、预期输出不能为空");
+
+  const classes = JSON.parse(localStorage.getItem('classes') || '[]');
+  const targetClass = classes.find(c=>c.code === classCode);
+  const tagArr = tagStr.split(',').map(item=>item.trim()).filter(item=>item);
+
+  const assignId = "assign_" + Date.now();
+  const assignData = {
+    assignId,
+    classCode,
+    className: targetClass.name,
+    teacherAccount: currentTeacher.account,
+    teacherName: currentTeacher.name,
+    createTime: new Date(),
+    problem: {
+      id: Date.now(),
+      title,
+      difficulty: diff,
+      tags: tagArr,
+      desc,
+      codeTemplate: template,
+      referenceCode: refCode,
+      expectedOutput: expect
+    }
+  };
+
+  // 本地存储
+  let allAssign = JSON.parse(localStorage.getItem('assignments') || '[]');
+  allAssign.unshift(assignData);
+  localStorage.setItem('assignments', JSON.stringify(allAssign));
+
+  // 同步云集合 assignments
+  if(window.cloudDbUtils){
+    try{
+      await cloudDbUtils.add('assignments', assignData);
+    }catch(e){
+      console.error("编程作业云同步失败",e);
+    }
   }
 
-  let html = '';
-  list.forEach((item, index) => {
-    html += `
-    <div class="knowledge-item">
-      <h4>${item.code} · ${item.name}</h4>
-      <p>描述：${item.desc}</p>
-      <p>示例：${item.example}</p>
-      <button onclick="deleteKnowledge(${index})" style="background:#f44336; color:white; border:none; border-radius:4px; padding:5px 10px; cursor:pointer;">🗑️ 删除</button>
-    </div>
-    `;
-  });
-  container.innerHTML = html;
-}
-
-function addKnowledge() {
-  const code = document.getElementById('kCode').value.trim();
-  const name = document.getElementById('kName').value.trim();
-  const desc = document.getElementById('kDesc').value.trim();
-  const example = document.getElementById('kExample').value.trim();
-
-  if (!code || !name) {
-    alert('请填写知识点编号和名称！');
-    return;
-  }
-
-  const list = getKnowledgeList();
-  list.push({ code, name, desc, example });
-  
-  localStorage.setItem('knowledgePoints', JSON.stringify(list));
-  renderKnowledgeList();
-
-  document.getElementById('kCode').value = '';
-  document.getElementById('kName').value = '';
-  document.getElementById('kDesc').value = '';
-  document.getElementById('kExample').value = '';
-  
-  alert('✅ 知识点添加成功！');
-}
-
-function deleteKnowledge(index) {
-  if (!confirm('确认删除该知识点？')) return;
-  const list = getKnowledgeList();
-  list.splice(index, 1);
-  localStorage.setItem('knowledgePoints', JSON.stringify(list));
-  renderKnowledgeList();
-}
-
-function exportKnowledgeExcel() {
-  const list = getKnowledgeList();
-  if (list.length === 0) {
-    alert('暂无知识点可导出！');
-    return;
-  }
-
-  const data = [['知识点编号', '知识点', '知识点描述', '典型题目示例']];
-  list.forEach(item => {
-    data.push([item.code, item.name, item.desc, item.example]);
-  });
-
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(data);
-  XLSX.utils.book_append_sheet(wb, ws, 'C++知识点体系');
-  XLSX.writeFile(wb, '小学C++知识点体系.xlsx');
-  
-  alert('✅ 知识点Excel导出成功！');
-}
-
-// ==================== 工具函数 ====================
-function closeCodeModal() {
-  document.getElementById('codeViewModal').style.display = 'none';
-  window.currentViewStudent = '';
-}
-
-function exportStudentCode() {
-  if (!window.currentViewStudent) return;
-  const all = JSON.parse(localStorage.getItem('students_submit') || '[]');
-  const list = all.filter(s => s.account === window.currentViewStudent && !s.isTestData);
-  if (!list.length) { alert('无可导出内容'); return; }
-
-  let txt = `${list[0].name} 提交记录\n账号：${window.currentViewStudent}\n班级：${list[0].className}\n\n`;
-  list.forEach((s, i) => {
-    const t = s.createTime instanceof Date ? s.createTime.toLocaleString() : s.createTime;
-    txt += `===== ${i+1} ${t} =====\n题目：${s.problemTitle}\n得分：${s.simulationResult?.score||0}\n${s.userCode}\n\n`;
-  });
-
-  const blob = new Blob([txt], { type: 'text/plain' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${list[0].name}_代码.txt`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-window.onload = function() {
-  const t = JSON.parse(localStorage.getItem('currentTeacher') || '{}');
-  if (t.account && t.name) {
-    currentTeacher = t;
-    document.getElementById('authModal').style.display = 'none';
-    document.getElementById('logoutButton').style.display = 'flex';
-    loadTeacherClasses();
-  }
-  if (typeof testCloudConn === 'function') testCloudConn();
-};
-</script>
-</body>
-</html>
+  alert(`✅ 布置成功！已将《${title}》下发至${targetClass.name}`);
+  renderAssignHistory();
+  // 清空表单
+  document.getElementById('probTitle
